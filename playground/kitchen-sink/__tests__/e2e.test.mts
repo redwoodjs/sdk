@@ -22,6 +22,23 @@ testDevAndDeploy("renders Hello World", async ({ page, url }) => {
   });
 });
 
+testDevAndDeploy(
+  "welcome page redirects its old link without running except",
+  async ({ page, url }) => {
+    await page.goto(new URL("/welcome", url).href);
+    expect(await page.$eval("h1", (heading) => heading.textContent)).toBe(
+      "Welcome",
+    );
+
+    const response = await fetch(new URL("/welcome?legacy=1", url), {
+      redirect: "manual",
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(new URL("/", url).href);
+    expect(response.headers.get("x-welcome-except-ran")).toBeNull();
+  },
+);
+
 testDevAndDeploy("error handling demo is visible", async ({ page, url }) => {
   await page.goto(url);
 

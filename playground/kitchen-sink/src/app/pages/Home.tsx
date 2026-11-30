@@ -9,6 +9,11 @@ export function Home({ ctx }: RequestInfo) {
       <h1>Hello World</h1>
       <p>This playground demonstrates core features and error handling.</p>
       <p>
+        <a href="/welcome">Open the welcome page</a>
+        {" · "}
+        <a href="/welcome?legacy=1">Open the old welcome link</a>
+      </p>
+      <p>
         Open the browser console and click the buttons below to see them in action.
       </p>
       <Button />

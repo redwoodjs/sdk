@@ -37,6 +37,14 @@ The framework solves this using a combination of a deferred promise and controll
 
 This mechanism provides a robust way to break out of the asynchronous rendering flow and allows any component in the tree to trigger a standard HTTP response.
 
+### Follow-up for the next major release
+
+Revisit how a page tells the Worker which HTTP response to send. Today, the page wrapper throws a returned response to stop React's render, and the router recognizes the same object when React reports it. This keeps a returned response out of `except`, the app's error handler, while allowing genuine render failures to reach it. See [issue #1307](https://github.com/redwoodjs/sdk/issues/1307).
+
+Give the page wrapper an explicit way to report its outcome to the Worker. When the page returns a response, the wrapper can send `{ kind: "response", response }`. When the page returns content, it can send `{ kind: "rendered" }`. The wrapper can still throw to stop React when needed. The Worker would choose what to send from the reported outcome, so it would no longer depend on React handing back the same object.
+
+Before adopting this design, verify that a full page load and a client-side navigation both receive the intended response, that a returned response skips `except`, and that a real page crash still reaches the app's error handler.
+
 <aside>
 
 **A Note on RSC Action Handling**

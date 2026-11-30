@@ -629,6 +629,15 @@ export function defineRoutes<T extends RequestInfo = RequestInfo>(
                   if (requestInfo.rw.renderError) {
                     const error = requestInfo.rw.renderError;
                     requestInfo.rw.renderError = undefined;
+                    const pageRouteResponse = requestInfo.rw.pageRouteResponse;
+                    // context(chrsnymn, 2026-11-27): The wrapper throws the
+                    // returned response to stop rendering. Match that object
+                    // so app-thrown values still reach except.
+                    // Next major: let the page report "rendered" or "response"
+                    // directly to the Worker. See docs/architecture/requestHandling.md.
+                    if (pageRouteResponse && error === pageRouteResponse) {
+                      return pageRouteResponse;
+                    }
                     throw error;
                   }
 
@@ -994,6 +1003,7 @@ export const wrapHandlerToThrowResponses = <
     const result = await handler(requestInfo);
 
     if (result instanceof Response) {
+      requestInfo.rw.pageRouteResponse = result;
       requestInfo.rw.pageRouteResolved?.reject(result);
       throw result;
     }

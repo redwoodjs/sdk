@@ -13,6 +13,7 @@ export type RwContext = {
   entryScripts: Set<string>;
   inlineScripts: Set<string>;
   pageRouteResolved: PromiseWithResolvers<void> | undefined;
+  pageRouteResponse?: Response;
   actionResult?: unknown;
   renderError?: unknown;
 };
