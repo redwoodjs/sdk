@@ -1,5 +1,6 @@
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { jsx } from "react/jsx-runtime";
+import { describe, expect, it, vi } from "vitest";
 
 import type { RequestInfo } from "../requestInfo/types";
 import {
@@ -1718,6 +1719,52 @@ describe("defineRoutes - Request Handling Behavior", () => {
   });
 
   describe("except - Error Handling", () => {
+    it("skips except when a page returns a redirect", async () => {
+      const request = new Request("http://localhost:3000/welcome?legacy=1");
+      const redirect = Response.redirect(new URL("/", request.url));
+      const onExcept = vi.fn(() => new Response(null, { status: 500 }));
+      const router = defineRoutes([
+        except(onExcept),
+        route("/welcome", ({ request }) => {
+          if (new URL(request.url).searchParams.has("legacy")) {
+            return redirect;
+          }
+          return jsx("h1", { children: "Welcome" });
+        }),
+      ]);
+      const {
+        mockRequestInfo,
+        getRequestInfo,
+        onError,
+        mockRunWithRequestInfoOverrides,
+        mockRscActionHandler,
+      } = createMockDependencies();
+      mockRequestInfo.request = request;
+
+      const response = await router.handle({
+        request,
+        renderPage: async (requestInfo, Page) => {
+          void requestInfo.rw.pageRouteResolved?.promise.catch(() => {});
+          try {
+            await Page(requestInfo);
+          } catch (error) {
+            requestInfo.rw.renderError = error;
+          }
+          return new Response(null, { status: 500 });
+        },
+        getRequestInfo,
+        onError,
+        runWithRequestInfoOverrides: mockRunWithRequestInfoOverrides,
+        rscActionHandler: mockRscActionHandler,
+      });
+
+      expect(onExcept).not.toHaveBeenCalled();
+      expect(response).toBe(redirect);
+      await expect(mockRequestInfo.rw.pageRouteResolved?.promise).rejects.toBe(
+        redirect,
+      );
+    });
+
     it("should catch errors from global middleware", async () => {
       const errorMessage = "Middleware error";
       const middleware = () => {
