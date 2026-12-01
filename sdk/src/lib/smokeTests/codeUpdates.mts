@@ -148,7 +148,8 @@ export async function modifyAppForRealtime(
       .catch(() => false)
   ) {
     log("Found worker.tsx, checking for realtime code");
-    const workerContent = await fs.readFile(workerPath, "utf-8");
+    const originalWorkerContent = await fs.readFile(workerPath, "utf-8");
+    const workerContent = originalWorkerContent.replaceAll("\r\n", "\n");
 
     // Check if the realtime export line already exists
     const hasRealtimeExport = workerContent.includes(
@@ -320,7 +321,14 @@ export async function modifyAppForRealtime(
       }
 
       // Write the modified file
-      await fs.writeFile(workerPath, s.toString(), "utf-8");
+      const modifiedWorker = s.toString();
+      await fs.writeFile(
+        workerPath,
+        originalWorkerContent.includes("\r\n")
+          ? modifiedWorker.replaceAll("\n", "\r\n")
+          : modifiedWorker,
+        "utf-8",
+      );
       log("Successfully modified worker.tsx");
     } else {
       log(
