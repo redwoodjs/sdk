@@ -150,12 +150,12 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-1.60.0
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-1.62.1
 
       - name: Install Playwright browser
         if: runner.os == 'Linux'
         shell: bash
-        run: npx playwright@1.60.0 install --with-deps chromium
+        run: npx playwright@1.62.1 install --with-deps chromium
 
       - name: Run Smoke Tests
         id: smoke-test
@@ -235,12 +235,12 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-1.60.0
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-1.62.1
 
       - name: Install Playwright browser
         if: runner.os == 'Linux'
         shell: bash
-        run: npx playwright@1.60.0 install --with-deps chromium
+        run: npx playwright@1.62.1 install --with-deps chromium
 
       - name: Run Smoke Tests (Vite 7)
         id: smoke-test
