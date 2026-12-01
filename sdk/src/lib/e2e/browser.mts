@@ -8,6 +8,7 @@ import {
 } from "@puppeteer/browsers";
 import debug from "debug";
 import { mkdirp, pathExists } from "fs-extra";
+import { devNull } from "node:os";
 import { join } from "path";
 import { chromium as playwrightChromium } from "playwright-core";
 import type { Browser } from "puppeteer-core";
@@ -105,7 +106,7 @@ export async function checkServerUp(
           console.log(
             `Checking if server is up at ${candidateUrl} (attempt ${i + 1}/${retries})...`,
           );
-          await $`curl --max-time 1 -s -o /dev/null -w "%{http_code}" ${candidateUrl}`;
+          await $`curl --max-time 1 -s -o ${devNull} -w "%{http_code}" ${candidateUrl}`;
           log("Server is up at %s", candidateUrl);
           console.log(`✅ Server is up at ${candidateUrl}`);
           return candidateUrl;
