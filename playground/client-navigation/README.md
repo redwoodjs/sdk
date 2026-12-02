@@ -17,3 +17,17 @@ End-to-end tests in `__tests__/e2e.test.mts` verify that:
 1. Suspense fallbacks are shown immediately during client navigation (streaming is working).
 2. Navigating between pages with async content doesn't deadlock (the `tee()` branch is correctly handled).
 3. Prefetch links are correctly hoisted and used.
+
+### Verify document loads for issue #1310
+
+The `/orders` route builds its next-page link from the incoming request URL so it carries over any query parameters, such as filters, while updating `page`.
+
+From the repository root, build the workspace SDK with `pnpm --filter rwsdk build`, then start the playground with `pnpm --filter programmatic-navigation exec vite dev --force`. The flag makes Vite rebuild its dependency cache after an SDK change.
+
+1. Open `/orders` at the printed local address.
+2. Click **Next page**, then hover over the next link. Keep paging until the link preview includes `__rsc=`. Look for the flag on the link, for example `/orders?page=4&__rsc=`.
+3. Click that link. The next page renders, and the address bar now includes `__rsc=`.
+4. In DevTools, check that the background fetch for that URL returns `Content-Type: text/x-component`.
+5. Refresh. The document request uses the same URL and returns `Content-Type: text/html`. The orders page should still render. Before the fix, this refresh displayed raw React server-component data.
+
+[GitHub issue #1310](https://github.com/redwoodjs/sdk/issues/1310)

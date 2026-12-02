@@ -137,13 +137,20 @@ export const defineApp = <
           path = path + "/";
         }
 
-        const isRSCRequest =
-          url.searchParams.has("__rsc") ||
-          request.headers.get("accept")?.includes("text/x-component");
+        const hasRscMarker = url.searchParams.has("__rsc");
         const nativeFormAction = await getNativeFormAction(request);
         const isAction =
           url.searchParams.has("__rsc_action_id") ||
           nativeFormAction !== undefined;
+        const variesByFetchMode =
+          request.method === "GET" && hasRscMarker && !isAction;
+        const isMarkedDocumentRequest =
+          variesByFetchMode &&
+          request.headers.get("sec-fetch-mode") === "navigate";
+        const isRSCRequest =
+          !isMarkedDocumentRequest &&
+          (hasRscMarker ||
+            request.headers.get("accept")?.includes("text/x-component"));
 
         const rw: RwContext = {
           Document: DefaultDocument,
@@ -160,6 +167,18 @@ export const defineApp = <
         const userResponseInit: ResponseInit & { headers: Headers } = {
           status: 200,
           headers: new Headers(),
+        };
+
+        let renderedPageResponse: Response | undefined;
+        const createPageResponse = (body: BodyInit, contentType: string) => {
+          const headers = new Headers(userResponseInit.headers);
+          headers.set("content-type", contentType);
+          renderedPageResponse = new Response(body, {
+            status: userResponseInit.status,
+            statusText: userResponseInit.statusText,
+            headers,
+          });
+          return renderedPageResponse;
         };
 
         const outerRequestInfo: RequestInfo<any, T["ctx"]> = {
@@ -241,17 +260,10 @@ export const defineApp = <
           });
 
           if (isRSCRequest) {
-            const responseHeaders = new Headers(userResponseInit.headers);
-            responseHeaders.set(
-              "content-type",
+            return createPageResponse(
+              rscPayloadStream,
               "text/x-component; charset=utf-8",
             );
-
-            return new Response(rscPayloadStream, {
-              status: userResponseInit.status,
-              statusText: userResponseInit.statusText,
-              headers: responseHeaders,
-            });
           }
 
           let injectRSCPayloadStream: TransformStream<any, any> | undefined;
@@ -293,14 +305,7 @@ export const defineApp = <
             html = html.pipeThrough(injectRSCPayloadStream);
           }
 
-          const responseHeaders = new Headers(userResponseInit.headers);
-          responseHeaders.set("content-type", "text/html; charset=utf-8");
-
-          return new Response(html, {
-            status: userResponseInit.status,
-            statusText: userResponseInit.statusText,
-            headers: responseHeaders,
-          });
+          return createPageResponse(html, "text/html; charset=utf-8");
         };
 
         const response = await runWithRequestInfo(
@@ -332,6 +337,19 @@ export const defineApp = <
         }
 
         await rw.pageRouteResolved?.promise;
+        if (variesByFetchMode && response === renderedPageResponse) {
+          const vary =
+            mutableResponse.headers.get("vary") ??
+            userResponseInit.headers.get("vary");
+          if (vary?.trim() === "*") {
+            mutableResponse.headers.set("vary", "*");
+          } else {
+            mutableResponse.headers.set(
+              "vary",
+              vary ? `${vary}, Sec-Fetch-Mode` : "Sec-Fetch-Mode",
+            );
+          }
+        }
         return mutableResponse;
       } catch (e) {
         if (e instanceof ErrorResponse) {
