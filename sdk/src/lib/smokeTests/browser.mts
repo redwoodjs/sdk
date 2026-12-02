@@ -7,6 +7,8 @@ import {
   getBrowserPath as getE2EBrowserPath,
   launchBrowser as launchE2EBrowser,
 } from "../../lib/e2e/browser.mjs";
+import { HYDRATION_TIMEOUT } from "../e2e/constants.mjs";
+import { poll } from "../e2e/poll.mjs";
 import { takeScreenshot } from "./artifacts.mjs";
 import { log, RETRIES } from "./constants.mjs";
 import { reportSmokeTestResult } from "./reporting.mjs";
@@ -370,6 +372,35 @@ export async function checkUrl(
   log("URL check completed successfully");
 }
 
+export async function openProductionSmokePage(
+  page: Page,
+  url: string,
+  requireHydration: boolean,
+): Promise<void> {
+  // context(justinvdm, 2026-12-02): The home page can be ready while the
+  // browser still gets Cloudflare's placeholder or missing assets at the test URL.
+  await poll(
+    async () => {
+      const response = await page.goto(url, { waitUntil: "networkidle0" });
+      if (
+        !response?.ok() ||
+        !(await page.evaluate(() => "__RWSDK_CONTEXT" in globalThis))
+      ) {
+        throw new Error(
+          `Smoke test page ${url} did not serve the app (HTTP ${response?.status() ?? "unavailable"})`,
+        );
+      }
+      if (requireHydration) {
+        await page.waitForFunction(() => globalThis.__rw?.hydrated === true, {
+          timeout: HYDRATION_TIMEOUT,
+        });
+      }
+      return true;
+    },
+    { timeout: 60_000, interval: 2_000, minTries: 1 },
+  );
+}
+
 /**
  * Check smoke test status for a specific URL
  */
@@ -393,7 +424,11 @@ export async function checkUrlSmoke(
 
   // Navigate to smoke test page
   console.log(`🔍 Accessing smoke test page: ${url}`);
-  await page.goto(url, { waitUntil: "networkidle0" });
+  if (environment === "Production") {
+    await openProductionSmokePage(page, url, !skipClient);
+  } else {
+    await page.goto(url, { waitUntil: "networkidle0" });
+  }
   log("Page loaded successfully");
 
   // Track failures to report at the end
