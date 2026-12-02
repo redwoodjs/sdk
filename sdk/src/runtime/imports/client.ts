@@ -10,8 +10,7 @@ export const loadModule = memoizeOnId((id: string) =>
   loadClientModule({ id, moduleFn: useClientLookup[id] }),
 );
 
-// context(justinvdm, 2 Dec 2024): re memoize(): React relies on the same promise instance being returned for the same id
-export const clientWebpackRequire = memoizeOnId(async (id: string) => {
+export const clientWebpackRequire = async (id: string) => {
   const [file, name] = id.split("#");
   const promisedModule = loadModule(file);
   const promisedComponent = promisedModule.then((module) => module[name]);
@@ -32,4 +31,4 @@ export const clientWebpackRequire = memoizeOnId(async (id: string) => {
     React.createElement(ClientOnly, null, React.createElement(Lazy, props));
 
   return { [id]: Wrapped };
-});
+};

@@ -63,6 +63,8 @@ During development, the SSR bridge presents CSS to the worker as virtual JavaScr
 
 **Client Navigation** — `initClientNavigation` in `sdk/src/runtime/client/navigation.ts` provides SPA-like navigation by fetching RSC payloads over the network and updating the DOM. It maintains a navigation cache and integrates with browser history.
 
+The browser keeps one loading promise per client component reference for the lifetime of the document. React marks that promise as ready when it preloads the component and reads the same promise when it renders. During development, Vite can re-evaluate the SDK's loader between those two calls. The loader keeps the existing promises and uses the updated resolver for references the page has yet to request, so React can finish rendering an update it has already started.
+
 ## Conventions Observed
 
 - **pnpm workspace monorepo**: Managed with `pnpm-workspace.yaml`. Root `package.json` defines shared dev dependencies and scripts. SDK uses `tsc --build` for compilation.
