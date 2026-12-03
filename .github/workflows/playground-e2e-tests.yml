@@ -74,14 +74,15 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-full-vite-e2e'
     runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      dev: ${{ steps.set-matrix.outputs.dev }}
+      deploy: ${{ steps.set-matrix.outputs.deploy }}
     steps:
       - id: set-matrix
         run: |
           if [[ "${{ inputs.run_full_matrix }}" == "true" ]]; then
-            echo 'matrix={"include":[{"os":"ubuntu-latest","package-manager":"pnpm"},{"os":"ubuntu-latest","package-manager":"npm"},{"os":"ubuntu-latest","package-manager":"yarn"},{"os":"ubuntu-latest","package-manager":"yarn-classic"},{"os":"macos-latest","package-manager":"pnpm"},{"os":"macos-latest","package-manager":"npm"},{"os":"macos-latest","package-manager":"yarn"},{"os":"macos-latest","package-manager":"yarn-classic"},{"os":"windows-latest","package-manager":"pnpm"},{"os":"windows-latest","package-manager":"npm"},{"os":"windows-latest","package-manager":"yarn"},{"os":"windows-latest","package-manager":"yarn-classic"}]}' >> $GITHUB_OUTPUT
+            matrix='{"include":[{"os":"ubuntu-latest","pm":"pnpm"},{"os":"ubuntu-latest","pm":"npm"},{"os":"ubuntu-latest","pm":"yarn"},{"os":"ubuntu-latest","pm":"yarn-classic"},{"os":"macos-latest","pm":"pnpm"},{"os":"macos-latest","pm":"npm"},{"os":"macos-latest","pm":"yarn"},{"os":"macos-latest","pm":"yarn-classic"},{"os":"windows-latest","pm":"pnpm"},{"os":"windows-latest","pm":"npm"},{"os":"windows-latest","pm":"yarn"},{"os":"windows-latest","pm":"yarn-classic"}]}'
           elif [[ "${{ github.event_name }}" == "pull_request" || "${{ github.event_name }}" == "push" ]]; then
-            echo 'matrix={"include":[{"os":"ubuntu-latest","package-manager":"pnpm"}]}' >> $GITHUB_OUTPUT
+            matrix='{"include":[{"os":"ubuntu-latest","pm":"pnpm"}]}'
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             OS_INPUT=${{ github.event.inputs.os }}
             PM_INPUT=${{ github.event.inputs.package-manager }}
@@ -92,21 +93,35 @@ jobs:
             JSON_ARRAY="[]"
             for o in $OS_LIST; do
               for p in $PM_LIST; do
-                JSON_ARRAY=$(echo "$JSON_ARRAY" | jq -c ". + [{\"os\":\"$o\",\"package-manager\":\"$p\"}]")
+                JSON_ARRAY=$(echo "$JSON_ARRAY" | jq -c ". + [{\"os\":\"$o\",\"pm\":\"$p\"}]")
               done
             done
-            echo "matrix={\"include\":${JSON_ARRAY}}" >> $GITHUB_OUTPUT
+            matrix="{\"include\":${JSON_ARRAY}}"
           else
-            echo 'matrix={"include":[{"os":"ubuntu-latest","package-manager":"npm"}]}' >> $GITHUB_OUTPUT
+            matrix='{"include":[{"os":"ubuntu-latest","pm":"npm"}]}'
           fi
+
+          # context(justinvdm, 2026-12-02): Split slow suites across runners so
+          # dev servers still start one file at a time on each machine.
+          for mode in dev deploy; do
+            job_matrix=$(jq -c --arg mode "$mode" --arg file "$RWSDK_E2E_TEST_FILE" '
+              .include |= map(
+                if $file == "" and (.os == "windows-latest" or ($mode == "deploy" and .os == "macos-latest"))
+                then . + {part: 1}, . + {part: 2}
+                else . + {part: ""}
+                end
+              )
+            ' <<< "$matrix")
+            echo "$mode=$job_matrix" >> "$GITHUB_OUTPUT"
+          done
 
   playground-e2e-dev:
     needs: setup-matrix
-    name: Playground E2E Tests (Dev)
+    name: Playground E2E Tests (Dev) (${{ matrix.os }}, ${{ matrix.pm }}${{ matrix.part && format(', part {0}/2', matrix.part) || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.setup-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.setup-matrix.outputs.dev) }}
     timeout-minutes: 60
     env:
       DEBUG: rwsdk:e2e:*
@@ -174,20 +189,23 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: .tmp/rwsdk-e2e/rwsdk-e2e-cache
-          key: ${{ runner.os }}-${{ matrix.package-manager }}-e2e-deps-${{ hashFiles('playground/**/package.json', 'playground/**/pnpm-lock.yaml', 'playground/**/yarn.lock', 'playground/**/package-lock.json') }}
+          key: ${{ runner.os }}-${{ matrix.pm }}-e2e-deps-${{ hashFiles('playground/**/package.json', 'playground/**/pnpm-lock.yaml', 'playground/**/yarn.lock', 'playground/**/package-lock.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ matrix.package-manager }}-e2e-deps-
+            ${{ runner.os }}-${{ matrix.pm }}-e2e-deps-
 
       - name: Run Playground E2E Tests (Dev)
         id: tests
         shell: bash
         env:
+          RWSDK_E2E_PART: ${{ matrix.part }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           pnpm install
           if [[ -n "$RWSDK_E2E_TEST_FILE" ]]; then
             pnpm test:e2e "$RWSDK_E2E_TEST_FILE"
+          elif [[ -n "$RWSDK_E2E_PART" ]]; then
+            pnpm test:e2e -- --shard="$RWSDK_E2E_PART/2"
           else
             pnpm test:e2e
           fi
@@ -196,7 +214,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: playground-e2e-dev-artifacts-${{ matrix.os }}-${{ matrix.package-manager }}
+          name: playground-e2e-dev-artifacts-${{ matrix.os }}-${{ matrix.pm }}${{ matrix.part && format('-part-{0}', matrix.part) || '' }}
           path: |
             .tmp/rwsdk-e2e-artifacts
           include-hidden-files: true
@@ -204,11 +222,11 @@ jobs:
 
   playground-e2e-deploy:
     needs: setup-matrix
-    name: Playground E2E Tests (Deploy)
+    name: Playground E2E Tests (Deploy) (${{ matrix.os }}, ${{ matrix.pm }}${{ matrix.part && format(', part {0}/2', matrix.part) || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.setup-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.setup-matrix.outputs.deploy) }}
     timeout-minutes: 60
     env:
       DEBUG: rwsdk:e2e:*
@@ -278,31 +296,37 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: .tmp/rwsdk-e2e/rwsdk-e2e-cache
-          key: ${{ runner.os }}-${{ matrix.package-manager }}-e2e-deps-${{ hashFiles('playground/**/package.json', 'playground/**/pnpm-lock.yaml', 'playground/**/yarn.lock', 'playground/**/package-lock.json') }}
+          key: ${{ runner.os }}-${{ matrix.pm }}-e2e-deps-${{ hashFiles('playground/**/package.json', 'playground/**/pnpm-lock.yaml', 'playground/**/yarn.lock', 'playground/**/package-lock.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ matrix.package-manager }}-e2e-deps-
+            ${{ runner.os }}-${{ matrix.pm }}-e2e-deps-
 
       - name: Run Playground E2E Tests (Deploy)
         id: tests
         shell: bash
         env:
+          RWSDK_E2E_PART: ${{ matrix.part }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           pnpm install
           if [[ -n "$RWSDK_E2E_TEST_FILE" ]]; then
             pnpm test:e2e "$RWSDK_E2E_TEST_FILE"
-          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            pnpm test:e2e
           else
-            pnpm test:e2e -- --exclude client-navigation/__tests__/nav-commit-lag.test.mts
+            test_args=()
+            if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+              test_args+=(--exclude client-navigation/__tests__/nav-commit-lag.test.mts)
+            fi
+            if [[ -n "$RWSDK_E2E_PART" ]]; then
+              test_args+=(--shard="$RWSDK_E2E_PART/2")
+            fi
+            pnpm test:e2e -- "${test_args[@]}"
           fi
 
       - name: Upload playground artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: playground-e2e-deploy-artifacts-${{ matrix.os }}-${{ matrix.package-manager }}
+          name: playground-e2e-deploy-artifacts-${{ matrix.os }}-${{ matrix.pm }}${{ matrix.part && format('-part-{0}', matrix.part) || '' }}
           path: |
             .tmp/rwsdk-e2e-artifacts
           include-hidden-files: true
