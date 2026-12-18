@@ -20,11 +20,9 @@ export function setIdentityInUrl(
   identity: SyncedStateIdentity,
   url: URL,
 ): URL {
-  // context(justinvdm, 29 Jun 2026): No identity extractor was registered, so
-  // nothing needs to be passed to the DO. Skip setting the query param;
-  // getIdentityFromUrl already returns undefined when it is missing.
+  // Never forward a client-supplied identity when the worker has none.
   if (identity === undefined) {
-    return url;
+    return removeIdentityFromUrl(url);
   }
 
   let serialized: string;

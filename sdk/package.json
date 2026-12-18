@@ -233,6 +233,8 @@
     "@types/node": "~26.1.2",
     "@types/proper-lockfile": "~4.1.4",
     "@types/ws": "^8.18.1",
+    "esbuild": "0.28.1",
+    "miniflare": "5.20260730.0-alpha",
     "semver": "~7.8.5",
     "tsx": "~4.23.1",
     "typescript": "~7.0.2",

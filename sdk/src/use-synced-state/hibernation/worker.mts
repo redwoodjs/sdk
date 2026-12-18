@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { route } from "../../runtime/entries/router";
+import { validateUpgradeRequest } from "../../runtime/lib/realtime/validateUpgradeRequest";
 import type { RequestInfo } from "../../runtime/requestInfo/types";
 import { runWithRequestInfo } from "../../runtime/requestInfo/worker";
 import { SyncedStateServer } from "./server.mjs";
@@ -30,9 +31,8 @@ export const syncedStateRoutes = (
     options.durableObjectName ?? DEFAULT_HIBERNATION_STATE_NAME;
 
   const forwardRequest = async (request: Request, requestInfo: RequestInfo) => {
-    if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("Expected WebSocket", { status: 400 });
-    }
+    const validation = validateUpgradeRequest(request);
+    if (!validation.valid) return validation.response;
 
     const namespace = getNamespace(env);
     SyncedStateServer.registerNamespace(namespace, durableObjectName);
