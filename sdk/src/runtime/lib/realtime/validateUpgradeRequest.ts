@@ -1,29 +1,26 @@
 export const validateUpgradeRequest = (
   request: Request,
 ): { valid: false; response: Response } | { valid: true } => {
-  if (request.headers.get("Upgrade") !== "websocket") {
+  if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return {
       valid: false,
       response: new Response("Expected WebSocket", { status: 400 }),
     };
   }
 
-  const requestOrigin = request.headers.get("Origin");
+  return validateOrigin(request);
+};
 
-  if (!requestOrigin) {
-    return {
-      valid: false,
-      response: new Response("Invalid origin", { status: 403 }),
-    };
-  }
-
-  const requestOriginUrl = new URL(requestOrigin);
-  const url = new URL(request.url);
-
-  if (requestOriginUrl.origin === url.origin) {
-    return {
-      valid: true,
-    };
+export const validateOrigin = (
+  request: Request,
+): { valid: false; response: Response } | { valid: true } => {
+  const origin = request.headers.get("Origin");
+  if (
+    origin &&
+    URL.canParse(origin) &&
+    new URL(origin).origin === new URL(request.url).origin
+  ) {
+    return { valid: true };
   }
 
   return {

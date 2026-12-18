@@ -2703,6 +2703,12 @@ importers:
       capnweb:
         specifier: ~0.10.0
         version: 0.10.0
+      esbuild:
+        specifier: 0.28.1
+        version: 0.28.1
+      miniflare:
+        specifier: 5.20260730.0-alpha
+        version: 5.20260730.0-alpha
       semver:
         specifier: ~7.8.5
         version: 7.8.5

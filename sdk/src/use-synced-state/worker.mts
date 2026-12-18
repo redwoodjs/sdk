@@ -1,5 +1,9 @@
 import { env } from "cloudflare:workers";
 import { route } from "../runtime/entries/router";
+import {
+  validateOrigin,
+  validateUpgradeRequest,
+} from "../runtime/lib/realtime/validateUpgradeRequest";
 import type { RequestInfo } from "../runtime/requestInfo/types";
 import { runWithRequestInfo } from "../runtime/requestInfo/worker";
 import { loadCapnweb } from "./capnweb-loader.mjs";
@@ -192,6 +196,13 @@ export const syncedStateRoutes = (
     options.durableObjectName ?? DEFAULT_SYNC_STATE_NAME;
 
   const forwardRequest = async (request: Request, requestInfo: RequestInfo) => {
+    // Cap'n Web also accepts HTTP batch RPC via POST.
+    const validation =
+      request.method === "POST"
+        ? validateOrigin(request)
+        : validateUpgradeRequest(request);
+    if (!validation.valid) return validation.response;
+
     const namespace = getNamespace(env);
     // Register the namespace and DO name so handlers can access it
     SyncedStateServer.registerNamespace(namespace, durableObjectName);
