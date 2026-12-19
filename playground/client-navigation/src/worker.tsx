@@ -20,6 +20,21 @@ export default defineApp([
     route("/", Home),
     route("/about", About),
     route("/list", List),
+    route("/orders", ({ request }) => {
+      const nextUrl = new URL(request.url);
+      const page = Number(nextUrl.searchParams.get("page") ?? "1");
+      nextUrl.searchParams.set("page", String(page + 1));
+
+      return (
+        <main>
+          <h1>Orders</h1>
+          <p id="orders-page">Page {page}</p>
+          <a id="next-orders-page" href={nextUrl.pathname + nextUrl.search}>
+            Next page
+          </a>
+        </main>
+      );
+    }),
     route("/suspense-one", SuspensePageOne),
     route("/suspense-two", SuspensePageTwo),
   ]),

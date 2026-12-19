@@ -75,6 +75,47 @@ testDevAndDeploy("navigates on link click", async ({ page, url }) => {
 });
 
 testDevAndDeploy(
+  "renders an HTML document when reloading a URL reached through orders pagination",
+  async ({ page, url }) => {
+    await page.goto(new URL("/orders", url).href);
+    await waitForHydration(page);
+
+    const readPage = () => page.$eval("#orders-page", (p) => p.textContent);
+    expect(await readPage()).toBe("Page 1");
+
+    for (const pageNumber of [2, 3]) {
+      const backgroundResponse = page.waitForResponse((response) => {
+        const requestUrl = new URL(response.url());
+        return (
+          requestUrl.pathname === "/orders" &&
+          requestUrl.searchParams.get("page") === String(pageNumber) &&
+          requestUrl.searchParams.has("__rsc") &&
+          response.request().resourceType() === "fetch"
+        );
+      });
+      await page.click("#next-orders-page");
+      const backgroundHeaders = (await backgroundResponse).headers();
+      expect(backgroundHeaders["content-type"]).toContain("text/x-component");
+      expect(backgroundHeaders.vary?.toLowerCase()).toContain("sec-fetch-mode");
+      await poll(async () => {
+        expect(await readPage()).toBe(`Page ${pageNumber}`);
+        return true;
+      });
+      expect(new URL(page.url()).searchParams.get("page")).toBe(
+        String(pageNumber),
+      );
+    }
+
+    expect(new URL(page.url()).searchParams.has("__rsc")).toBe(true);
+    const documentResponse = await page.reload();
+    const documentHeaders = documentResponse?.headers();
+    expect(documentHeaders?.["content-type"]).toContain("text/html");
+    expect(documentHeaders?.vary?.toLowerCase()).toContain("sec-fetch-mode");
+    expect(await readPage()).toBe("Page 3");
+  },
+);
+
+testDevAndDeploy(
   "leaves an ordinary mailto link to the browser",
   async ({ page, url }) => {
     const pageErrors: Error[] = [];
