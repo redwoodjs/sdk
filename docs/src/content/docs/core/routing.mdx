@@ -208,6 +208,22 @@ route("/api/users", {
 
 ---
 
+### Routing form submissions
+
+For a form submission without JavaScript, the router only looks for a React server function when the selected route handler renders a React page. For example, `route("/contact", { get: ContactPage, post: receiveContact })` shows a page on GET and gives POST requests directly to `receiveContact`. A POST uses that handler even when the form was shown on `ContactPage`.
+
+For large files, point a regular HTML form at a POST handler that can read the file as it arrives. For example, pair the following form with `route("/upload", { post: receiveUpload })`, where `receiveUpload` validates and saves the upload.
+
+```html
+<form action="/upload" method="post" enctype="multipart/form-data">
+  <label for="file">File</label>
+  <input id="file" type="file" name="file" required>
+  <button type="submit">Upload</button>
+</form>
+```
+
+RedwoodSDK gives that handler the original request without inspecting it for a React action. The handler can read `request.body` in pieces. To extract an individual file from this form without holding it all in memory, use a multipart reader that supports streaming.
+
 ### Interrupters
 
 Interrupters are an array of functions that are executed in sequence for each matched request. They can be used to modify the request, context, or to short-circuit the response. A typical use-case is to check for authentication on a per-request basis, as an example you're trying to ensure that a specific user can access a specific resource.

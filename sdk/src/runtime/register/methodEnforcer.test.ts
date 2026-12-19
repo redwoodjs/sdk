@@ -5,9 +5,7 @@ import {
   type RscActionHandlerDeps,
 } from "./methodEnforcer";
 
-function createDeps(
-  action: Function,
-): RscActionHandlerDeps {
+function createDeps(action: Function): RscActionHandlerDeps {
   return {
     getServerModuleExport: vi.fn().mockResolvedValue(action),
     decodeReply: vi.fn().mockResolvedValue([]),
@@ -174,7 +172,7 @@ describe("rscActionHandler method enforcement", () => {
     });
     const deps = createDeps(action);
     const req = makeRequest(
-      ACTION_URL + '&args=%5B%22hello%22%2C%2042%5D',
+      ACTION_URL + "&args=%5B%22hello%22%2C%2042%5D",
       "GET",
     );
 
@@ -365,11 +363,15 @@ describe("native form actions", () => {
     const nativeFormAction = await getNativeFormAction(request);
     const originalAction = Object.assign(vi.fn(), { method: "POST" });
     const decodedAction = vi.fn().mockResolvedValue("saved");
-    const serverManifest = {};
+    const actionId = "/actions.tsx#doThing";
+    const serverManifest = { [actionId]: {} };
     const deps: RscActionHandlerDeps = {
       getServerModuleExport: vi.fn().mockResolvedValue(originalAction),
       decodeReply: vi.fn(),
-      decodeAction: vi.fn().mockResolvedValue(decodedAction),
+      decodeAction: vi.fn((_data, manifest) => {
+        Reflect.get(manifest, actionId);
+        return Promise.resolve(decodedAction);
+      }),
       serverManifest,
     };
 
@@ -377,11 +379,9 @@ describe("native form actions", () => {
 
     expect(deps.decodeAction).toHaveBeenCalledWith(
       nativeFormAction?.formData,
-      serverManifest,
+      expect.any(Object),
     );
-    expect(deps.getServerModuleExport).toHaveBeenCalledWith(
-      "/actions.tsx#doThing",
-    );
+    expect(deps.getServerModuleExport).toHaveBeenCalledWith(actionId);
     expect(decodedAction).toHaveBeenCalledWith();
     expect(result).toBe("saved");
   });
@@ -404,23 +404,31 @@ describe("native form actions", () => {
     expect(deps.getServerModuleExport).not.toHaveBeenCalled();
   });
 
-  it("keeps the declared method check for direct native form actions", async () => {
-    const { request } = makeNativeFormRequest();
-    const nativeFormAction = await getNativeFormAction(request);
-    const originalAction = Object.assign(vi.fn(), { method: "GET" });
-    const decodedAction = vi.fn();
-    const deps: RscActionHandlerDeps = {
-      getServerModuleExport: vi.fn().mockResolvedValue(originalAction),
-      decodeReply: vi.fn(),
-      decodeAction: vi.fn().mockResolvedValue(decodedAction),
-      serverManifest: {},
-    };
+  it.each(["$ACTION_ID_/actions.tsx#doThing", "$ACTION_REF_1"])(
+    "checks the method of the export React selects for %s",
+    async (field) => {
+      const { request } = makeNativeFormRequest();
+      const formData = new FormData();
+      formData.append(field, "");
+      const actionId = "/actions.tsx#doThing";
+      const originalAction = Object.assign(vi.fn(), { method: "GET" });
+      const decodedAction = vi.fn();
+      const deps: RscActionHandlerDeps = {
+        getServerModuleExport: vi.fn().mockResolvedValue(originalAction),
+        decodeReply: vi.fn(),
+        decodeAction: vi.fn((_data, manifest) => {
+          Reflect.get(manifest, actionId);
+          return Promise.resolve(decodedAction);
+        }),
+        serverManifest: { [actionId]: {} },
+      };
 
-    const result = await rscActionHandler(request, deps, nativeFormAction);
+      const result = await rscActionHandler(request, deps, { formData });
 
-    expect(result).toBeInstanceOf(Response);
-    expect((result as Response).status).toBe(405);
-    expect((result as Response).headers.get("Allow")).toBe("GET");
-    expect(decodedAction).not.toHaveBeenCalled();
-  });
+      expect(result).toBeInstanceOf(Response);
+      expect((result as Response).status).toBe(405);
+      expect((result as Response).headers.get("Allow")).toBe("GET");
+      expect(decodedAction).not.toHaveBeenCalled();
+    },
+  );
 });

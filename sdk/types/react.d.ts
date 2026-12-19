@@ -149,13 +149,13 @@ declare module "react-server-dom-webpack/server.edge" {
   export function decodeAction(
     body: FormData,
     bundlerConfig: import("./react").BundlerConfig,
-  ): Promise<(() => Promise<unknown>) | null>;
+  ): Promise<() => Promise<unknown>> | null;
 
   export function decodeFormState(
     actionResult: unknown,
     body: FormData,
     serverManifest?: unknown,
-  ): Promise<unknown>;
+  ): Promise<import("react-dom/client").ReactFormState | null>;
 }
 
 declare module "react-server-dom-webpack/server" {

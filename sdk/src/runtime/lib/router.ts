@@ -1,5 +1,9 @@
 import React from "react";
 import { isValidElementType } from "react-is";
+import {
+  getNativeFormAction,
+  type NativeFormAction,
+} from "../register/methodEnforcer.js";
 import { RequestInfo } from "../requestInfo/types";
 import type { DocumentProps, LayoutProps } from "./types.js";
 
@@ -325,7 +329,10 @@ export function defineRoutes<T extends RequestInfo = RequestInfo>(
       overrides: Partial<T>,
       fn: () => Promise<Result>,
     ) => Promise<Result>;
-    rscActionHandler: (request: Request) => Promise<unknown>;
+    rscActionHandler: (
+      request: Request,
+      nativeFormAction?: NativeFormAction,
+    ) => Promise<unknown>;
   }) => Response | Promise<Response>;
 } {
   const flattenedRoutes = flattenRoutes<T>(routes);
@@ -487,19 +494,23 @@ export function defineRoutes<T extends RequestInfo = RequestInfo>(
       }
 
       // --- Main flow ---
-      let actionHandled = false;
-      const handleAction = async () => {
-        // context(chrsnym, 2026-10-28): Both client calls and native form
-        // submissions use this point so every applicable middleware finishes
-        // before the server function runs.
-        if (!actionHandled) {
-          const hasActionUrl = new URL(request.url).searchParams.has(
-            "__rsc_action_id",
-          );
-          if (requestInfo.isAction || hasActionUrl) {
-            requestInfo.rw.actionResult = await rscActionHandler(request);
+      const hasActionUrl = url.searchParams.has("__rsc_action_id");
+      const handleAction = async (allowNativeFormAction = false) => {
+        if (hasActionUrl) {
+          requestInfo.rw.actionResult = await rscActionHandler(request);
+        } else if (allowNativeFormAction) {
+          // context(chrsnymn, 2026-12-19): Inspect a native form only once the
+          // middleware accepts it and the selected handler renders a page.
+          // Plain handlers can read their requests without this extra read.
+          const nativeFormAction = await getNativeFormAction(request);
+          if (nativeFormAction) {
+            const matchedRequestInfo = getRequestInfo();
+            matchedRequestInfo.isAction = true;
+            matchedRequestInfo.rw.actionResult = await rscActionHandler(
+              request,
+              nativeFormAction,
+            );
           }
-          actionHandled = true;
         }
       };
 
@@ -599,10 +610,11 @@ export function defineRoutes<T extends RequestInfo = RequestInfo>(
 
                 // All global and route-specific middlewares have run, so it's
                 // safe to handle any pending RSC action before rendering.
-                await handleAction();
+                const isPage = isRouteComponent(componentHandler);
+                await handleAction(isPage);
 
                 // Final component/handler
-                if (isRouteComponent(componentHandler)) {
+                if (isPage) {
                   const requestInfo = getRequestInfo();
                   const WrappedComponent = wrapWithLayouts(
                     wrapHandlerToThrowResponses(

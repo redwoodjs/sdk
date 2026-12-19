@@ -535,46 +535,124 @@ describe("defineRoutes - Request Handling Behavior", () => {
   });
 
   describe("RSC Action Handling", () => {
-    it("should handle a classified native form action after middleware", async () => {
+    it("classifies a native form after global and route middleware", async () => {
       const executionOrder: string[] = [];
 
-      const middleware = () => {
+      const middleware = ({ isAction }: RequestInfo) => {
+        expect(isAction).toBe(false);
         executionOrder.push("middleware");
       };
 
       const PageComponent = () => {
-        executionOrder.push("PageComponent");
-        return React.createElement("div", {}, "Page");
+        return jsx("div", { children: "Page" });
       };
 
-      const router = defineRoutes([middleware, route("/test/", PageComponent)]);
+      const routeMiddleware = ({ isAction }: RequestInfo) => {
+        expect(isAction).toBe(false);
+        executionOrder.push("route middleware");
+      };
+      const router = defineRoutes([
+        middleware,
+        route("/test/", [routeMiddleware, PageComponent]),
+      ]);
       const deps = createMockDependencies();
+      const body = new URLSearchParams({
+        "$ACTION_ID_test": "",
+        message: "hello",
+      });
       const request = new Request("http://localhost:3000/test/", {
         method: "POST",
+        body,
       });
       deps.mockRequestInfo.request = request;
-      deps.mockRequestInfo.isAction = true;
-      deps.mockRscActionHandler = async () => {
-        executionOrder.push("rscActionHandler");
-        return "saved";
-      };
 
       await router.handle({
         request,
-        renderPage: deps.mockRenderPage,
+        async renderPage(requestInfo) {
+          expect(requestInfo.isAction).toBe(true);
+          executionOrder.push("renderPage");
+          return new Response();
+        },
         getRequestInfo: deps.getRequestInfo,
         onError: deps.onError,
         runWithRequestInfoOverrides: deps.mockRunWithRequestInfoOverrides,
-        rscActionHandler: deps.mockRscActionHandler,
+        async rscActionHandler(actionRequest, nativeFormAction) {
+          expect(actionRequest).toBe(request);
+          expect(nativeFormAction?.formData.get("message")).toBe("hello");
+          expect(deps.getRequestInfo().isAction).toBe(true);
+          executionOrder.push("rscActionHandler");
+          return "saved";
+        },
       });
 
       expect(executionOrder).toEqual([
         "middleware",
+        "route middleware",
         "rscActionHandler",
-        "PageComponent",
+        "renderPage",
       ]);
       expect(deps.mockRequestInfo.rw.actionResult).toBe("saved");
     });
+
+    it.each([
+      "global rejection",
+      "route rejection",
+      "plain POST handler",
+      "unmatched route",
+    ] as const)(
+      "skips the native form body for %s",
+      async (scenario) => {
+        const page = () => jsx("div", { children: "Page" });
+        const reject = () => new Response(null, { status: 401 });
+        const handleUpload = async ({ request }: RequestInfo) =>
+          new Response(request.body);
+        const router = defineRoutes([
+          ...(scenario === "global rejection" ? [reject] : []),
+          route(
+            "/test/",
+            scenario === "route rejection" ? [reject, page] : page,
+          ),
+          route("/upload/", { get: page, post: handleUpload }),
+        ]);
+        const deps = createMockDependencies();
+        const paths = {
+          "global rejection": "/test/",
+          "route rejection": "/test/",
+          "plain POST handler": "/upload/",
+          "unmatched route": "/missing/",
+        };
+        const path = paths[scenario];
+        const body = new URLSearchParams({
+          "$ACTION_ID_test": "",
+          message: "hello",
+        });
+        const request = new Request(`http://localhost:3000${path}`, {
+          method: "POST",
+          body,
+        });
+        const clone = vi.spyOn(request, "clone");
+        const rscActionHandler = vi.fn();
+        deps.mockRequestInfo.request = request;
+
+        const response = await router.handle({
+          request,
+          renderPage: deps.mockRenderPage,
+          getRequestInfo: deps.getRequestInfo,
+          onError: deps.onError,
+          runWithRequestInfoOverrides: deps.mockRunWithRequestInfoOverrides,
+          rscActionHandler,
+        });
+
+        expect(clone).not.toHaveBeenCalled();
+        expect(rscActionHandler).not.toHaveBeenCalled();
+        if (scenario === "plain POST handler") {
+          expect(await response.text()).toBe(body.toString());
+        } else {
+          expect(response.status).toBe(scenario === "unmatched route" ? 404 : 401);
+          expect(request.bodyUsed).toBe(false);
+        }
+      },
+    );
 
     it("should handle RSC actions after global middleware but before page rendering", async () => {
       const executionOrder: string[] = [];

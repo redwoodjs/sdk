@@ -93,6 +93,12 @@ export default function AddTodo() {
 }
 ```
 
+### Submitting forms without JavaScript
+
+The todo form also works before browser JavaScript loads or when it is disabled. React includes the server function's identity in the form data. Once the site's middleware has accepted the submission, RedwoodSDK reads the form, runs the server function, and returns the rendered page. React's [Flight example](https://github.com/facebook/react/blob/main/fixtures/flight/server/region.js) uses the same form decoding approach. [Next.js](https://github.com/vercel/next.js/blob/canary/packages/next/src/server/app-render/action-handler.ts) also handles these submissions in its page renderer.
+
+The route must render a React page for the form's POST. RedwoodSDK may read the whole submission to look for the action on that page, even for an ordinary form. If you give the POST to a separate handler that returns a response, that handler receives the original request and handles the form itself. See [routing form submissions](/core/routing/#routing-form-submissions) for an upload example.
+
 ### `serverQuery` and `serverAction`
 
 Standard React Server Action calls typically expect the server to return the entire updated UI tree so the client can rehydrate the page. For many interactions—especially queries where you only need the returned data—this is unnecessary overhead. 

@@ -9,7 +9,7 @@ import "./setWebpackRequire";
 
 import React from "react";
 
-import { hydrateRoot } from "react-dom/client";
+import { hydrateRoot, type ReactFormState } from "react-dom/client";
 import {
   createFromFetch,
   createFromReadableStream,
@@ -357,15 +357,25 @@ export const initClient = async ({
     );
   }
 
-  let rscPayload: any;
+  type InitialPayload = { node: React.ReactNode; formState?: ReactFormState };
+  let rscPayload: Promise<InitialPayload> | undefined;
 
   // context(justinvdm, 18 Jun 2025): We inject the RSC payload
   // unless render(Document, [...], { rscPayload: false }) was used.
   if ((globalThis as any).__FLIGHT_DATA) {
-    rscPayload = createFromReadableStream(rscStream, {
+    rscPayload = createFromReadableStream<InitialPayload>(rscStream, {
       callServer,
     });
   }
+
+  const { __RWSDK_CONTEXT: initialContext } = globalThis as typeof globalThis & {
+    __RWSDK_CONTEXT?: { rw?: { hasFormState?: boolean } };
+  };
+  // context(chrsnymn, 2026-12-19): Wait for the submitted form state only
+  // when the HTML was rendered with it, so hydration starts with that value.
+  const formState = initialContext?.rw?.hasFormState
+    ? (await rscPayload)?.formState
+    : undefined;
 
   type StreamState = {
     data: any;
@@ -415,6 +425,7 @@ export const initClient = async ({
   }
 
   hydrateRoot(rootEl, <Content />, {
+    formState,
     onUncaughtError: (error, { componentStack }) => {
       console.error(
         "Uncaught error: %O\n\nComponent stack:%s",

@@ -1,8 +1,9 @@
 import type { RequestInfo } from "rwsdk/worker";
-import { answer } from "../answer";
+import { answer, answerWithLabel } from "../answer";
 import { readLastAnswer } from "../answerState";
+import { StatefulForm } from "./StatefulForm";
 
-export function Home({ request }: RequestInfo) {
+export function Home({ request, isAction }: RequestInfo) {
   const lastAnswer = readLastAnswer();
 
   return (
@@ -13,7 +14,9 @@ export function Home({ request }: RequestInfo) {
         entry script.
       </p>
 
-      {lastAnswer !== undefined ? (
+      {request.method === "POST" && !isAction ? (
+        <p id="answer-result">The form was submitted as an ordinary form.</p>
+      ) : lastAnswer !== undefined ? (
         <p id="answer-result">The server function ran with: {lastAnswer}</p>
       ) : request.method === "POST" ? (
         <p id="answer-result">
@@ -21,11 +24,17 @@ export function Home({ request }: RequestInfo) {
         </p>
       ) : null}
 
-      <form action={answer}>
+      <form id="direct-answer" action={answer}>
         <label htmlFor="text">Answer</label>
         <textarea id="text" name="text" required />
         <button type="submit">Send answer</button>
       </form>
+      <form id="bound-answer" action={answerWithLabel.bind(null, "Bound")}>
+        <label htmlFor="bound-input">Answer with a label</label>
+        <input id="bound-input" name="text" required />
+        <button type="submit">Send labelled answer</button>
+      </form>
+      <StatefulForm />
     </main>
   );
 }

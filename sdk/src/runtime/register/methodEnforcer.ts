@@ -12,8 +12,8 @@ type DecodeReply = (
 
 type DecodeAction = (
   data: FormData,
-  serverManifest: unknown,
-) => Promise<(() => Promise<unknown>) | null>;
+  serverManifest: object,
+) => Promise<() => Promise<unknown>> | null;
 
 export type NativeFormAction = {
   formData: FormData;
@@ -23,7 +23,8 @@ export interface RscActionHandlerDeps {
   getServerModuleExport: GetServerModuleExport;
   decodeReply: DecodeReply;
   decodeAction?: DecodeAction;
-  serverManifest?: unknown;
+  serverManifest?: object;
+  onNativeActionResult?: (result: unknown, formData: FormData) => Promise<void>;
   allowedOrigins?: readonly string[];
 }
 
@@ -117,16 +118,6 @@ function enforceActionMethod(
   return undefined;
 }
 
-function getDirectActionId(formData: FormData): string | undefined {
-  for (const key of formData.keys()) {
-    if (key.startsWith("$ACTION_ID_")) {
-      return key.slice("$ACTION_ID_".length);
-    }
-  }
-
-  return undefined;
-}
-
 export async function rscActionHandler(
   req: Request,
   deps: RscActionHandlerDeps,
@@ -137,6 +128,7 @@ export async function rscActionHandler(
     decodeReply,
     decodeAction,
     serverManifest,
+    onNativeActionResult,
     allowedOrigins,
   } = deps;
   const url = new URL(req.url);
@@ -159,25 +151,35 @@ export async function rscActionHandler(
       );
     }
 
-    const action = await decodeAction(
+    // context(chrsnymn, 2026-12-19): React resolves the action's export
+    // synchronously before returning the promise for its bound function.
+    // Use that lookup for the method check because binding drops .method.
+    let resolvedActionId: string | undefined;
+    const actionPromise = decodeAction(
       nativeFormAction.formData,
-      serverManifest,
+      new Proxy(serverManifest, {
+        get(target, id) {
+          const entry: unknown = Reflect.get(target, id);
+          if (entry && typeof id === "string") {
+            resolvedActionId = id;
+          }
+          return entry;
+        },
+      }),
     );
+    const actionId = resolvedActionId;
+    const action = await actionPromise;
     if (!action) {
       return undefined;
     }
 
-    // context(chrsnym, 2026-10-28): React binds the submitted FormData to the
-    // decoded function. A bound function does not reliably retain RedwoodSDK's
-    // method property, so use the original export for direct action identifiers
-    // when one is available.
-    const directActionId = getDirectActionId(nativeFormAction.formData);
-    const methodSource = directActionId
-      ? await getServerModuleExport(directActionId)
-      : action;
+    if (!actionId) {
+      throw new Error("React did not resolve a native form action export");
+    }
+    const methodSource = await getServerModuleExport(actionId);
 
     if (typeof methodSource !== "function") {
-      throw new Error(`Action ${directActionId} is not a function`);
+      throw new Error(`Action ${actionId} is not a function`);
     }
 
     const methodError = enforceActionMethod(methodSource, req.method);
@@ -185,7 +187,9 @@ export async function rscActionHandler(
       return methodError;
     }
 
-    return action();
+    const result = await action();
+    await onNativeActionResult?.(result, nativeFormAction.formData);
+    return result;
   }
 
   let args: unknown[] = [];

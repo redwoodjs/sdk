@@ -2,13 +2,15 @@
 
 This playground covers the failure reported in [issue #1296](https://github.com/redwoodjs/sdk/issues/1296).
 
-The page is rendered on the server and does not load a client script. It passes the `answer` server function directly to React as the form's action:
+The home page is rendered on the server and does not load a client script. It passes the `answer` server function directly to React as the form's action:
 
 ```tsx
 <form action={answer}>
 ```
 
 React renders this as a normal HTML form. The browser can therefore submit it without JavaScript.
+
+The home page also has a form with a pre-filled argument and a form that displays the result through `useActionState`. The `/interactive` page renders the same forms and loads JavaScript so the browser test can submit before JavaScript loads and then check that the result survives hydration.
 
 ## Run the playground
 

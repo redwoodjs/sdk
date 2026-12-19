@@ -48,25 +48,24 @@ After updating `wrangler.jsonc`, run `pnpm generate` to update the generated typ
 
 ### 4. Review Middleware for RSC Action Compatibility
 
+**Upgrading from 1.7.6 to 1.7.7**
+
+Global middleware and route interrupters now see `isAction: true` only for a request that includes `__rsc_action_id` in its URL. For a form submitted without JavaScript, RedwoodSDK waits until those checks pass and the POST selects a React page before reading the body and setting `isAction`. A rule that used `isAction` to enforce authentication or rate limits must also cover form POSTs to the affected page paths. To apply a Cloudflare rate limit before the request reaches RedwoodSDK, match POST requests to those paths where your Cloudflare plan supports it. That rule counts ordinary form POSTs too.
+
+A direct POST handler receives the request without a scan for React actions. Use [a separate upload handler](/core/routing/#routing-form-submissions) when you need to receive large files without that scan.
+
 React Server Component (RSC) actions now run through the global middleware pipeline. Previously, action requests bypassed all middleware.
 
 This change allows logic for authentication and session handling to apply consistently. However, if you have existing middleware, it will now execute for RSC actions, which may introduce unintended side effects.
 
-You must review your existing global middleware to ensure it is compatible. A new `isAction` boolean flag is now available on the `requestInfo` object passed to middleware, making it easy to conditionally apply logic.
-
-**Example:**
-
-If you have middleware that should only run for page requests (e.g., logging), you must add a condition to bypass it for action requests:
+Review existing middleware that uses `requestInfo.isAction`. For example, this logger skips calls that carry an action ID in the URL. Form submissions without that URL marker still reach the logger.
 
 ```typescript title="src/worker.tsx"
 const loggingMiddleware = ({ isAction, request }) => {
-  // Check if the request is for an RSC action.
   if (isAction) {
-    // It's an action, so we skip the logging logic.
     return;
   }
 
-  // Otherwise, it's a page request, so we log it.
   const url = new URL(request.url);
   console.log('Page requested:', url.pathname);
 };

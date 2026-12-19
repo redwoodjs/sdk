@@ -8,4 +8,5 @@ export type AppContext = {};
 
 export default defineApp([
   render(Document, [route("/", Home)], { rscPayload: false }),
+  render(Document, [route("/interactive", Home)]),
 ]);
