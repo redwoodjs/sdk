@@ -43,6 +43,17 @@ jobs:
         run: |
           version_without_v="${{ steps.vars.outputs.version }}"
           (cd starter && npm pkg set dependencies.rwsdk=${version_without_v#v})
+          for attempt in {1..61}; do
+            echo "Checking npm for rwsdk@${version_without_v#v} (attempt $attempt/61)"
+            if published_version=$(npm view "rwsdk@${version_without_v#v}" version --prefer-online --fetch-retries=0 --fetch-timeout=10000) && [ "$published_version" = "${version_without_v#v}" ]; then
+              break
+            fi
+            if [ "$attempt" -eq 61 ]; then
+              echo "Timed out waiting for rwsdk@${version_without_v#v} on npm" >&2
+              exit 1
+            fi
+            sleep 15
+          done
           pnpm install --ignore-scripts --no-frozen-lockfile
 
       - name: Update addon package.json files
