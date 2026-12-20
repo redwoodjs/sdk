@@ -14,6 +14,7 @@ interface TransformResult {
 
 type ExportInfoCompat = {
   localFunctions: Set<string>;
+  localBindings: Map<string, string>;
   reExports: Array<{
     localName: string;
     originalName: string;
@@ -35,6 +36,7 @@ export const findExportInfo = (
   process.env.VERBOSE && log("Finding exported functions in source file");
 
   const localFunctions = new Set<string>();
+  const localBindings = new Map<string, string>();
   const reExports: ExportInfoCompat["reExports"] = [];
 
   const exportInfos = findExports(normalizedId || "file.ts", code, log);
@@ -66,6 +68,13 @@ export const findExportInfo = (
         );
     } else {
       localFunctions.add(exportInfo.name);
+      if (
+        exportInfo.alias &&
+        exportInfo.originalName &&
+        !reExports.some((r) => r.localName === exportInfo.name)
+      ) {
+        localBindings.set(exportInfo.name, exportInfo.originalName);
+      }
       process.env.VERBOSE &&
         log("Found exported function: %s", exportInfo.name);
     }
@@ -82,7 +91,7 @@ export const findExportInfo = (
     reExports.map((r) => `${r.localName} from ${r.moduleSpecifier}`),
   );
 
-  return { localFunctions, reExports };
+  return { localFunctions, localBindings, reExports };
 };
 
 // Helper function to find default function names using ast-grep
@@ -479,8 +488,9 @@ export const transformServerFunctions = (
       // Skip if already registered
       if (registeredFunctions.has(name)) continue;
 
+      const binding = exportInfo.localBindings.get(name) ?? name;
       registrationCalls.push(
-        `registerServerReference(${name}, ${JSON.stringify(normalizedId)}, ${JSON.stringify(name)})`,
+        `registerServerReference(${binding}, ${JSON.stringify(normalizedId)}, ${JSON.stringify(name)})`,
       );
       registeredFunctions.add(name);
       log(
