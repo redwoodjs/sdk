@@ -190,6 +190,18 @@ export const getProject = serverQuery([
   };
 
   describe("TRANSFORMS", () => {
+    it("registers the local binding for a minified server export alias (#1319)", () => {
+      const result = transformServerFunctions(
+        '"use server";async function a(){}export{a as save}',
+        "/actions.js",
+        "worker",
+        new Set(),
+      );
+      expect(result?.code).toContain(
+        'export{a as save}\nregisterServerReference(a, "/actions.js", "save")',
+      );
+    });
+
     it("preserves client re-exports so serverQuery metadata comes from the defining module", () => {
       const barrelResult = transformServerFunctions(
         `

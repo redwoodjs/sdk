@@ -10,6 +10,17 @@ describe("transformClientComponents", () => {
     return result?.code;
   }
 
+  it("preserves minified client export aliases (#1319)", async () => {
+    const code = await transform(
+      '"use client";const R=()=>null,P={};export{R as Theme,P as ThemeContext};',
+    );
+    expect(code).toContain(
+      `const R_Theme = registerClientReference(SSRModule, "/test/file.tsx", "Theme");
+const P_ThemeContext = registerClientReference(SSRModule, "/test/file.tsx", "ThemeContext");
+export { R_Theme as Theme, P_ThemeContext as ThemeContext };`,
+    );
+  });
+
   it("transforms arrow function component", async () => {
     expect(
       (await transform(`"use client"

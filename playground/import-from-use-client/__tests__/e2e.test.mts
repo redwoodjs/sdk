@@ -10,6 +10,19 @@ setupPlaygroundEnvironment(import.meta.url);
 
 describe("SSR Inter-Module Imports", () => {
   testDevAndDeploy(
+    "hydrates a minified package export (#1319)",
+    async ({ page, url }) => {
+      expect((await page.goto(url))?.ok()).toBe(true);
+      await waitForHydration(page);
+      await page.click("text=Package Button clicks: 0");
+      await poll(async () => {
+        expect(await page.$("text=Package Button clicks: 1")).not.toBeNull();
+        return true;
+      });
+    },
+  );
+
+  testDevAndDeploy(
     "it should correctly render messages from client utils",
     async ({ page, url }) => {
       await page.goto(url);
