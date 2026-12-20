@@ -10,6 +10,27 @@ setupPlaygroundEnvironment(import.meta.url);
 
 vi.setConfig({ testTimeout: 300000 });
 
+testDevAndDeploy("calls a minified server alias (#1319)", async ({ page, url }) => {
+  expect((await page.goto(url))?.ok()).toBe(true);
+  await waitForHydration(page);
+  const [response] = await Promise.all([
+    page.waitForResponse((res) =>
+      new URL(res.url()).searchParams.has("__rsc_action_id"),
+    ),
+    page.click("#action-save"),
+  ]);
+  expect(response.request().method()).toBe("POST");
+  expect(new URL(response.url()).searchParams.get("__rsc_action_id")).toMatch(
+    /#save$/,
+  );
+  expect(response.ok()).toBe(true);
+  await poll(async () => {
+    const result = await page.$eval("#server-function-result", (el) => el.textContent);
+    expect(result).toBe('"saved"');
+    return true;
+  });
+});
+
 testDevAndDeploy("server functions demo is visible", async ({ page, url }) => {
   await page.goto(url);
   await waitForHydration(page);
