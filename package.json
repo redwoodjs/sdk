@@ -36,7 +36,7 @@
     "prettier-plugin-organize-imports": "^4.3.0",
     "tsx": "^4.23.1",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.10",
-    "wrangler": "^4.118.0"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.175.0"
   }
 }
