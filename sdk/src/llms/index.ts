@@ -1,8 +1,17 @@
-import type { PackageRuleItem } from "vibe-rules";
 import { interruptors } from "./rules/interruptors.js";
 import { middleware } from "./rules/middleware.js";
 import { react } from "./rules/react.js";
 import { requestResponse } from "./rules/request-response.js";
+
+type PackageRuleItem =
+  | string
+  | {
+      name: string;
+      rule: string;
+      description?: string | undefined;
+      alwaysApply?: boolean | undefined;
+      globs?: string | string[] | undefined;
+    };
 
 const rules: PackageRuleItem[] = [
   {

@@ -35,7 +35,7 @@
     "react": ">=19.2.0-0 <19.3.0 || >=19.3.0-0 <20.0.0",
     "react-dom": ">=19.2.0-0 <19.3.0 || >=19.3.0-0 <20.0.0",
     "rwsdk": "workspace:*",
-    "wrangler": "^4.118.0"
+    "wrangler": "^4.175.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "~5.20260801.1",
@@ -44,8 +44,8 @@
     "@types/react": "~19.2.18",
     "@types/react-dom": "~19.2.4",
     "typescript": "~7.0.2",
-    "vite": "~8.2.0",
-    "vitest": "~4.1.10"
+    "vite": "~8.2.6",
+    "vitest": "~4.1.12"
   },
   "scripts": {
     "build": "tsc",
