@@ -1,6 +1,8 @@
-export const memoizeOnId = <Result>(fn: (id: string) => Result) => {
+export const memoizeOnId = <Result>(
+  fn: (id: string) => Result,
+  results: Record<string, Result> = {},
+) => {
   const hasOwnProperty = Object.prototype.hasOwnProperty;
-  const results: Record<string, Result> = {};
 
   const memoizedFn = (id: string) => {
     if (hasOwnProperty.call(results, id)) {

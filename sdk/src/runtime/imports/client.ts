@@ -10,6 +10,11 @@ export const loadModule = memoizeOnId((id: string) =>
   loadClientModule({ id, moduleFn: useClientLookup[id] }),
 );
 
+// Preserve Flight promise identity across hot re-evaluation of this module.
+const flightPromises = import.meta.hot
+  ? (import.meta.hot.data.flightPromises ??= {})
+  : undefined;
+
 // context(justinvdm, 2 Dec 2024): re memoize(): React relies on the same promise instance being returned for the same id
 export const clientWebpackRequire = memoizeOnId(async (id: string) => {
   const [file, name] = id.split("#");
@@ -19,6 +24,7 @@ export const clientWebpackRequire = memoizeOnId(async (id: string) => {
   const didSSR = (globalThis as any).__RWSDK_CONTEXT?.rw?.ssr;
 
   if (didSSR) {
+    if (flightPromises) promisedComponent.catch(() => delete flightPromises[id]);
     const awaitedComponent = await promisedComponent;
     return { [id]: awaitedComponent };
   }
@@ -32,4 +38,4 @@ export const clientWebpackRequire = memoizeOnId(async (id: string) => {
     React.createElement(ClientOnly, null, React.createElement(Lazy, props));
 
   return { [id]: Wrapped };
-});
+}, flightPromises);
