@@ -517,6 +517,7 @@ export const transformServerFunctions = (
     }
 
     if (registrationCalls.length > 0) {
+      if (!code.endsWith("\n")) s.append("\n");
       s.append(registrationCalls.join("\n") + "\n");
     }
 
