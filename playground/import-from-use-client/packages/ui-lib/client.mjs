@@ -6,7 +6,7 @@ export const packageClientUtil = {
   format: (name) => `Hello from the package, ${name}!`,
 };
 
-export function PackageButton() {
+function R() {
   const [count, setCount] = useState(0);
   return React.createElement(
     "button",
@@ -14,3 +14,7 @@ export function PackageButton() {
     `Package Button clicks: ${count}`,
   );
 }
+
+// Simulate a minified package (#1319).
+// prettier-ignore
+export{R as PackageButton};

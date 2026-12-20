@@ -13,7 +13,7 @@ import defaultAction, {
   updateNameWithErrorResponse,
 } from "../actions";
 
-export function ServerFunctionsDemo() {
+export function ServerFunctionsDemo({ save }: { save: () => Promise<string> }) {
   const [result, setResult] = useState<string>("");
 
   const run = async (fn: () => Promise<any>) => {
@@ -69,6 +69,9 @@ export function ServerFunctionsDemo() {
         <section>
           <h3>Actions</h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <button id="action-save" onClick={() => run(save)}>
+              Save
+            </button>
             <button id="action-update-name" onClick={() => run(() => updateName("Agent"))}>
               updateName
             </button>
