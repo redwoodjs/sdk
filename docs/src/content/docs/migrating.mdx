@@ -1,13 +1,26 @@
 ---
-title: Migrating from 0.x to 1.x
+title: Upgrading RedwoodSDK
 description: A guide for upgrading your RedwoodSDK project.
 ---
 
-This guide is for users who have an existing RedwoodSDK project and wish to upgrade from a `0.x` version to `1.x`.
+## Upgrading from 1.7.6 to 1.7.7
+
+RedwoodSDK now runs the app's request checks and selects a React page before it looks for a server function in the form data. The app can turn away a request before RedwoodSDK reads it. Upload handlers can receive files without an extra read.
+
+- **React forms on page routes.** A form such as `<form action={saveContact}>` keeps working without JavaScript when the POST reaches a React page. A route registered as `route("/contact", ContactPage)` works as written. If you give `/contact` a separate POST handler, that handler receives the form and is responsible for processing it. Keep the React page as the POST handler if you want RedwoodSDK to run the form's server function automatically. See [examples of both route setups](/core/routing/#routing-form-submissions).
+- **Checks that use `requestInfo.isAction`.** Before RedwoodSDK reads a native form, this flag only identifies requests that name a function in the URL. If you used it to protect a form submission, also check POST requests to the page that receives the form. For example, if your app already loads the signed-in account into `ctx.user`, update the check on that page as shown below. Keep any permissions for an individual server function with that function.
+- **Cloudflare rate limits.** If your rule matches only `__rsc_action_id` in the URL, keep it and add a rule for POST requests to the paths that receive these forms, where your plan supports method matching. For example, include both `/contact` and `/contact/` if both can receive the form. This rule also counts ordinary forms submitted to those paths. See [Cloudflare's rate-limiting fields by plan](https://developers.cloudflare.com/waf/rate-limiting-rules/).
+
+```diff title="Check submissions to a protected page"
+- if (isAction && !ctx.user) {
++ if ((isAction || request.method === "POST") && !ctx.user) {
+    return new Response("Sign in first.", { status: 401 });
+  }
+```
 
 ## Required Migration Steps
 
-To upgrade your project, you must first take the following steps to avoid breaking changes.
+Follow these steps when upgrading a project from RedwoodSDK 0.x to 1.x.
 
 ### 1. Upgrade `rwsdk`
 
@@ -47,12 +60,6 @@ The Cloudflare Workers runtime now requires a newer compatibility date to suppor
 After updating `wrangler.jsonc`, run `pnpm generate` to update the generated type definitions.
 
 ### 4. Review Middleware for RSC Action Compatibility
-
-**Upgrading from 1.7.6 to 1.7.7**
-
-Global middleware and route interrupters now see `isAction: true` only for a request that includes `__rsc_action_id` in its URL. For a form submitted without JavaScript, RedwoodSDK waits until those checks pass and the POST selects a React page before reading the body and setting `isAction`. A rule that used `isAction` to enforce authentication or rate limits must also cover form POSTs to the affected page paths. To apply a Cloudflare rate limit before the request reaches RedwoodSDK, match POST requests to those paths where your Cloudflare plan supports it. That rule counts ordinary form POSTs too.
-
-A direct POST handler receives the request without a scan for React actions. Use [a separate upload handler](/core/routing/#routing-form-submissions) when you need to receive large files without that scan.
 
 React Server Component (RSC) actions now run through the global middleware pipeline. Previously, action requests bypassed all middleware.
 
