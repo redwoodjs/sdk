@@ -1,5 +1,6 @@
 import { renderToReadableStream as baseRenderToRscStream } from "react-server-dom-webpack/server.edge";
 import { createClientManifest } from "./createClientManifest.js";
+import type { RwContext } from "../lib/types.js";
 
 export const renderToRscStream = ({
   input,
@@ -8,10 +9,11 @@ export const renderToRscStream = ({
   input: {
     node: React.ReactNode;
     actionResult: unknown;
+    formState?: RwContext["formState"];
   };
   onError?: (error: unknown) => void;
 }): ReadableStream => {
-  const { node: inputNode, actionResult } = input;
+  const { node: inputNode, ...payload } = input;
 
   // context(justinvdm, 2025-09-26): We add a marker here for our stitching logic in
   // renderDocumentHtmlStream() to find and use. It needs to live here rather than there,
@@ -25,7 +27,7 @@ export const renderToRscStream = ({
 
   const wrappedInput = {
     node: wrappedNode,
-    actionResult,
+    ...payload,
   };
 
   return baseRenderToRscStream(wrappedInput, createClientManifest(), {

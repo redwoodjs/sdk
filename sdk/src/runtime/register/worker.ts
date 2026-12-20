@@ -3,6 +3,7 @@ import {
   registerClientReference as baseRegisterClientReference,
   registerServerReference as baseRegisterServerReference,
   decodeAction,
+  decodeFormState,
   decodeReply,
 } from "react-server-dom-webpack/server.edge";
 import {
@@ -95,6 +96,15 @@ export function createRscActionHandler(
         decodeAction,
         serverManifest: serverReferenceManifest,
         allowedOrigins: options.allowedOrigins,
+        async onNativeActionResult(result, formData) {
+          if (!(result instanceof Response)) {
+            requestInfo.rw.formState = await decodeFormState(
+              result,
+              formData,
+              serverReferenceManifest,
+            );
+          }
+        },
       },
       nativeFormAction,
     );

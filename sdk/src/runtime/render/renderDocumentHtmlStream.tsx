@@ -37,6 +37,7 @@ export const renderDocumentHtmlStream = async ({
   const clientContext = {
     rw: {
       ssr: shouldSSR,
+      ...(requestInfo.rw.formState && { hasFormState: true }),
     },
   };
 
@@ -70,6 +71,7 @@ export const renderDocumentHtmlStream = async ({
     node: innerAppNode,
     requestInfo,
     onError,
+    formState: requestInfo.rw.formState,
   });
 
   // Stitch the streams together

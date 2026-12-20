@@ -5,7 +5,6 @@ import { renderToRscStream } from "./render/renderToRscStream";
 
 import { injectRSCPayload } from "rsc-html-stream/server";
 import { ErrorResponse } from "./error";
-import { getNativeFormAction } from "./register/methodEnforcer";
 import { createRscActionHandler } from "./register/worker";
 import { DefaultAppContext, RequestInfo } from "./requestInfo/types";
 import {
@@ -138,10 +137,7 @@ export const defineApp = <
         }
 
         const hasRscMarker = url.searchParams.has("__rsc");
-        const nativeFormAction = await getNativeFormAction(request);
-        const isAction =
-          url.searchParams.has("__rsc_action_id") ||
-          nativeFormAction !== undefined;
+        const isAction = url.searchParams.has("__rsc_action_id");
         const variesByFetchMode =
           request.method === "GET" && hasRscMarker && !isAction;
         const isMarkedDocumentRequest =
@@ -255,6 +251,7 @@ export const defineApp = <
             input: {
               node: pageElement,
               actionResult,
+              ...(rw.formState && { formState: rw.formState }),
             },
             onError,
           });
@@ -317,8 +314,7 @@ export const defineApp = <
               getRequestInfo: getRequestInfo as () => T,
               runWithRequestInfoOverrides,
               onError: () => {},
-              rscActionHandler: (actionRequest) =>
-                rscActionHandler(actionRequest, nativeFormAction),
+              rscActionHandler,
             }),
         );
 

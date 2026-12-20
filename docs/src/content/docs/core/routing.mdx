@@ -208,6 +208,42 @@ route("/api/users", {
 
 ---
 
+### Routing form submissions
+
+#### Let React run the server function
+
+Say `ContactPage` contains `<form action={saveContact}>`. When someone opens the page at `/contact` and submits with JavaScript disabled, the browser sends the form to `/contact` as a POST. Register the page to handle that POST so RedwoodSDK can read the form, run `saveContact`, and show the page again.
+
+```tsx
+route("/contact", ContactPage)
+```
+
+If you list methods separately, use `route("/contact", { get: ContactPage, post: ContactPage })` to serve the page on both GET and POST. If middleware needs to inspect the form fields, have it read a copy of the request so RedwoodSDK can still read the original after the checks pass.
+
+#### Give the form its own handler
+
+An HTML form can send a POST straight to a function that receives the request and returns a response. Use an address as the form's `action`. For example, `<form action="/contact" method="post">` can submit to this route.
+
+```tsx
+route("/contact", { get: ContactPage, post: receiveContact })
+```
+
+Opening `/contact` shows `ContactPage`. Submitting the form calls `receiveContact`, which can read the fields, save the message, and send a response. If a React form places a hidden server-function instruction in a POST to this route, RedwoodSDK still hands it to `receiveContact` without running that instruction.
+
+#### Handle large file uploads
+
+For large files, point a regular HTML form at a POST handler that can read the file as it arrives. For example, pair the following form with `route("/upload", { post: receiveUpload })`, where `receiveUpload` validates and saves the upload.
+
+```html
+<form action="/upload" method="post" enctype="multipart/form-data">
+  <label for="file">File</label>
+  <input id="file" type="file" name="file" required>
+  <button type="submit">Upload</button>
+</form>
+```
+
+RedwoodSDK gives that handler the original request without inspecting it for a React action. The handler can read `request.body` in pieces. To extract an individual file from this form without holding it all in memory, use a multipart reader that supports streaming.
+
 ### Interrupters
 
 Interrupters are an array of functions that are executed in sequence for each matched request. They can be used to modify the request, context, or to short-circuit the response. A typical use-case is to check for authentication on a per-request basis, as an example you're trying to ensure that a specific user can access a specific resource.

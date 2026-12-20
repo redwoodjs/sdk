@@ -1,4 +1,5 @@
 import { renderToReadableStream } from "react-dom/server.edge";
+import type { ReactFormState } from "react-dom/client";
 import { type RequestInfo } from "../requestInfo/types.js";
 
 export const renderHtmlStream = async ({
@@ -6,15 +7,18 @@ export const renderHtmlStream = async ({
   identifierPrefix,
   requestInfo,
   onError,
+  formState,
 }: {
   node: React.ReactNode;
   requestInfo: RequestInfo;
   onError: (error: unknown) => void;
   identifierPrefix?: string;
+  formState?: ReactFormState | null;
 }) => {
   return await renderToReadableStream(node, {
     nonce: requestInfo.rw.nonce,
     identifierPrefix,
+    formState,
     onError(error, { componentStack }) {
       try {
         if (!error) {

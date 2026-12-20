@@ -10,13 +10,13 @@ All incoming requests are processed through a single, unified loop that works th
 
 2.  **Middleware Execution and Short-Circuiting:** When a middleware function is encountered, it is executed immediately. If the middleware returns a `Response` object (e.g., for a redirect), the entire processing loop is terminated, and the response is sent to the client. This is the core short-circuiting behavior.
 
-3.  **Page Route Matching:** The router attempts to match each page route definition's path against the request URL and validates the HTTP method.
-    *   If it does not match (wrong path or unsupported method), the loop continues to the next item.
-    *   If it matches, the router proceeds to RSC action handling and then route execution (steps 4–5).
+3.  **Route Matching:** The router matches the request path, then selects a handler for the HTTP method when the route defines handlers by method.
+    *   If the path does not match, the loop continues. If a matching route does not support the method, the router normally returns `405`.
+    *   Once the router selects a handler, it proceeds to that route's middleware and action dispatch.
 
-4.  **RSC Action Handling:** Once a matching route is confirmed, the router checks for and handles any pending RSC action before executing the route. Because path matching only succeeds after all preceding entries in the loop (including global middleware) have already run, this guarantees that action handlers — and any interruptors registered on them — always have access to a fully-prepared request context.
+4.  **RSC Action Handling:** Once a route matches, the router runs its route-specific middleware. If it accepts the request, the router dispatches a URL-marked action through the existing path. For a POST to a React page without a URL marker, the router inspects a clone of the form for React's hidden action fields. This lets middleware reject an upload before the SDK reads it and keeps the original body available for an ordinary submission. Direct request handlers and unmatched routes skip the native form check. URL-marked actions retain the existing dispatch path after middleware, including the no-match fallback.
 
-5.  **Route Execution:** The matched route's handler (and any route-specific middleware) is executed to generate a response. The loop then terminates.
+5.  **Route Execution:** The matched route's handler runs to generate a response. A React page can use the result of a native form submission to restore its form state in the returned HTML. The loop then terminates.
 
 This single-pass, short-circuiting model is more resilient than a fixed multi-stage pipeline, as it guarantees that only the middleware relevant to a specific request is ever executed.
 
